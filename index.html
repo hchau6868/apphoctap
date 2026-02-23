@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StudyQuest - ICT CLUB Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      body { font-family: 'Inter', sans-serif; }
+      .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+      .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+      .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+      .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #4b5563; }
+      /* Transition for dark mode switch */
+      * { transition: background-color 0.2s ease, border-color 0.2s ease, color 0.1s ease; }
+    </style>
+    
+    <!-- CẤU HÌNH IMPORT MAP CHUẨN ĐỂ SỬA LỖI REACT VERSION MISMATCH -->
+    <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client?deps=react@18.2.0",
+    "lucide-react": "https://esm.sh/lucide-react@0.263.1?deps=react@18.2.0",
+    "firebase/app": "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js",
+    "firebase/firestore": "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.4/",
+    "react/": "https://esm.sh/react@^19.2.4/"
+  }
+}
+</script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useCallback } from 'react';
+        import ReactDOM from 'react-dom/client';
+        import { 
+            LayoutDashboard, BookOpen, Settings, Users, GraduationCap, 
+            Crown, Wallet, Star, Menu as MenuIcon, Search, Bell, 
+            ChevronDown, LogOut, User as UserIcon, Layers, Plus, 
+            Trash2, Tag, PlusCircle, CheckCircle2, Lightbulb, 
+            FileText, Clock, CheckCircle, FolderOpen, ArrowLeft, 
+            Check, Send, BrainCircuit, XCircle, RotateCcw, Award, Circle, ArrowRight,
+            UserPlus, Shield, Lock, Loader2, Moon, Sun, AlertTriangle, Save, Folder, BookMarked, Filter
+        } from 'lucide-react';
+
+        import { initializeApp } from 'firebase/app';
+        import { 
+            getFirestore, collection, addDoc, getDocs, 
+            deleteDoc, updateDoc, doc, query, where, writeBatch 
+        } from 'firebase/firestore';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCbRkS_qFji7KzNV5rr3zr2ve7k5mY2kMM",
+            authDomain: "app-hoc-tap-e99e9.firebaseapp.com",
+            projectId: "app-hoc-tap-e99e9",
+            storageBucket: "app-hoc-tap-e99e9.firebasestorage.app",
+            messagingSenderId: "356421432895",
+            appId: "1:356421432895:web:40816640e144a9ab7bea8a"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- TYPES ---
+        const QuestionType = { MULTIPLE_CHOICE: 'MULTIPLE_CHOICE', ESSAY: 'ESSAY' };
+        const UserRole = { TEACHER: 'TEACHER', STUDENT: 'STUDENT' };
+        const AVATAR_EMOJIS = ['👨‍💻', '👩‍💻', '🚀', '🐱', '🐶', '🤖', '🦊', '🦉', '🎓', '📚', '⚡', '🔥'];
+        const CLASS_LIST = ["10A", "10B", "11A", "11B", "12A", "12B", "Khác"];
+        const GRADES = ["10", "11", "12"];
+
+        // --- COMPONENTS ---
+
+        // 1. Dashboard Layout
+        const DashboardLayout = ({ children, menuItems, activeTab, onTabChange, user, onLogout, isDarkMode }) => {
+            const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+            const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+
+            const bgClass = isDarkMode ? "bg-gray-900 text-white" : "bg-[#f9f9f9] text-slate-800";
+            const headerClass = isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200";
+            const sidebarClass = isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200";
+            const textClass = isDarkMode ? "text-gray-200" : "text-slate-600";
+            const logoClass = isDarkMode ? "text-blue-400" : "text-blue-700";
+
+            return (
+                <div className={`min-h-screen flex flex-col font-sans ${bgClass}`}>
+                    <header className={`border-b sticky top-0 z-30 shadow-sm ${headerClass}`}>
+                        <div className="max-w-[1440px] mx-auto px-4 h-16 flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-3 min-w-fit">
+                                <div className="md:hidden"><button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className={`p-1 ${textClass}`}><MenuIcon /></button></div>
+                                <div className="flex flex-col"><span className={`text-xl md:text-2xl font-black leading-tight tracking-tight ${logoClass}`}>ICT CLUB</span><span className={`text-xs md:text-sm font-semibold hidden md:block opacity-75 ${isDarkMode ? 'text-blue-300' : 'text-blue-800'}`}>CLB Tin học & Sáng tạo</span></div>
+                            </div>
+                            <div className="flex items-center gap-4 min-w-fit">
+                                <div className="relative">
+                                    <div onClick={() => setIsUserMenuOpen(!isUserMenuOpen)} className={`flex items-center gap-2 cursor-pointer p-1.5 rounded-full border border-transparent transition-all ${isDarkMode ? 'hover:bg-gray-700 hover:border-gray-600' : 'hover:bg-slate-50 hover:border-slate-200'}`}>
+                                        <div className="w-9 h-9 rounded-full bg-slate-200 flex items-center justify-center text-xl">{user.avatar?.includes('http') ? <img src={user.avatar} className="w-9 h-9 rounded-full"/> : user.avatar || '👤'}</div>
+                                        <div className="hidden lg:block text-right"><p className={`text-sm font-bold max-w-[120px] truncate ${isDarkMode ? 'text-gray-200' : 'text-slate-700'}`}>{user.fullName || user.username}</p><p className={`text-xs font-medium ${isDarkMode ? 'text-gray-400' : 'text-slate-500'}`}>{user.role === UserRole.TEACHER ? 'Giáo viên' : 'Học viên'}</p></div>
+                                        <ChevronDown size={16} className={isDarkMode ? 'text-gray-400' : 'text-slate-400'} />
+                                    </div>
+                                    {isUserMenuOpen && (<div className={`absolute right-0 top-full mt-2 w-48 rounded-xl shadow-xl border py-1 z-50 ${isDarkMode ? 'bg-gray-800 border-gray-600' : 'bg-white border-slate-100'}`}><button onClick={onLogout} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50/10 flex items-center gap-2 font-medium"><LogOut size={16} /> Đăng xuất</button></div>)}
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+                    <div className="flex flex-1 max-w-[1440px] w-full mx-auto">
+                        <aside className={`fixed md:sticky top-16 left-0 z-20 h-[calc(100vh-64px)] w-64 border-r flex-shrink-0 transform transition-transform duration-200 ease-in-out ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 ${sidebarClass}`}>
+                            <div className="p-4 space-y-1">{menuItems.map((item) => (<button key={item.id} onClick={() => { onTabChange(item.id); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold transition-colors ${activeTab === item.id ? (isDarkMode ? 'bg-blue-900/50 text-blue-400 border-l-4 border-blue-500' : 'bg-blue-50 text-blue-700 border-l-4 border-blue-600') : (isDarkMode ? 'text-gray-400 hover:bg-gray-700 hover:text-gray-200' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900')}`}>{item.icon}{item.label}</button>))}</div>
+                        </aside>
+                        {isMobileMenuOpen && <div className="fixed inset-0 bg-black/50 z-10 md:hidden top-16" onClick={() => setIsMobileMenuOpen(false)} />}
+                        <main className="flex-1 p-4 md:p-6 overflow-y-auto">{children}</main>
+                    </div>
+                </div>
+            );
+        };
+
+        // 2. Question Form (FIXED: SANITIZE DATA)
+        const QuestionForm = ({ onAdd, topics, isDarkMode }) => {
+            const [title, setTitle] = useState('');
+            const [content, setContent] = useState('');
+            const [type, setType] = useState(QuestionType.MULTIPLE_CHOICE);
+            const [selectedTopic, setSelectedTopic] = useState('');
+            const [grade, setGrade] = useState('12');
+            const [options, setOptions] = useState(['', '', '', '']);
+            const [correctAnswer, setCorrectAnswer] = useState(0);
+            const [modelAnswer, setModelAnswer] = useState('');
+
+            const inputClass = `w-full px-4 py-2 rounded-lg border outline-none shadow-sm ${isDarkMode ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-500' : 'bg-white border-slate-300 text-slate-900 focus:ring-blue-500'}`;
+            const labelClass = `block text-sm font-bold ${isDarkMode ? 'text-gray-300' : 'text-slate-700'}`;
+
+            useEffect(() => { if (topics.length > 0 && !selectedTopic) setSelectedTopic(topics[0]); }, [topics, selectedTopic]);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (!title.trim() || !content.trim()) return;
+                if (!selectedTopic) return alert("Vui lòng chọn chủ đề!");
+
+                let finalModelAnswer = '';
+
+                // --- 1. VALIDATION LOGIC ---
+                if (type === QuestionType.MULTIPLE_CHOICE) {
+                    const correctOptionText = options[correctAnswer];
+                    if (!correctOptionText || !correctOptionText.trim()) {
+                         alert(`Vui lòng nhập nội dung cho đáp án đúng (Đáp án ${String.fromCharCode(65 + correctAnswer)})!`);
+                         return;
+                    }
+                    finalModelAnswer = correctOptionText;
+                } else {
+                    if (!modelAnswer.trim()) {
+                         alert("Vui lòng nhập đáp án mẫu!");
+                         return;
+                    }
+                    finalModelAnswer = modelAnswer;
+                }
+
+                // --- 2. SANITIZE DATA (FIX UNDEFINED ERROR) ---
+                const finalOptions = type === QuestionType.MULTIPLE_CHOICE ? options : [];
+                const finalCorrectAnswer = type === QuestionType.MULTIPLE_CHOICE ? correctAnswer : null;
+                const finalGrade = grade || '12';
+
+                onAdd({ 
+                    title, 
+                    content, 
+                    type, 
+                    topic: selectedTopic, 
+                    grade: finalGrade, 
+                    options: finalOptions, 
+                    correctAnswer: finalCorrectAnswer, 
+                    modelAnswer: finalModelAnswer 
+                });
+
+                // Reset Form
+                setTitle(''); setContent(''); setType(QuestionType.MULTIPLE_CHOICE); setOptions(['', '', '', '']); setCorrectAnswer(0); setModelAnswer(''); setGrade('12');
+            };
+
+            const handleOptionChange = (idx, val) => { const newOpts = [...options]; newOpts[idx] = val; setOptions(newOpts); };
+
+            return (
+                <form onSubmit={handleSubmit} className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div className="space-y-2"><label className={labelClass}>Tiêu đề câu hỏi</label><input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ví dụ: Bài tập HTML" className={inputClass} required /></div>
+                        
+                        <div className="grid grid-cols-2 gap-4">
+                             <div className="space-y-2">
+                                <label className={labelClass}>Chủ đề</label>
+                                <select value={selectedTopic} onChange={(e) => setSelectedTopic(e.target.value)} className={inputClass} disabled={topics.length === 0}>{topics.length === 0 ? <option>Vui lòng thêm chủ đề...</option> : topics.map(t => <option key={t} value={t}>{t}</option>)}</select>
+                            </div>
+                            <div className="space-y-2">
+                                <label className={labelClass}>Khối lớp</label>
+                                <select value={grade} onChange={(e) => setGrade(e.target.value)} className={inputClass}>
+                                    {GRADES.map(g => <option key={g} value={g}>Khối {g}</option>)}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="space-y-2"><label className={labelClass}>Loại câu hỏi</label><select value={type} onChange={(e) => setType(e.target.value)} className={`w-full md:w-1/2 ${inputClass}`}><option value={QuestionType.MULTIPLE_CHOICE}>Trắc nghiệm</option><option value={QuestionType.ESSAY}>Tự luận</option></select></div>
+                    <div className="space-y-2"><label className={labelClass}>Nội dung</label><textarea value={content} onChange={(e) => setContent(e.target.value)} placeholder="Nhập đề bài..." rows={3} className={`${inputClass} resize-none`} required /></div>
+                    
+                    {type === QuestionType.MULTIPLE_CHOICE && (
+                        <div className={`p-5 rounded-xl border space-y-4 ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-slate-50 border-slate-200'}`}>
+                            <h3 className={`font-bold flex items-center gap-2 ${isDarkMode ? 'text-gray-200' : 'text-slate-700'}`}><CheckCircle2 size={18} className="text-orange-500" /> Đáp án:</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {options.map((opt, idx) => (
+                                    <div key={idx} className="flex items-center gap-3">
+                                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-bold text-sm shrink-0">{String.fromCharCode(65 + idx)}</div>
+                                        <input 
+                                            type="text" 
+                                            value={opt} 
+                                            onChange={(e) => handleOptionChange(idx, e.target.value)} 
+                                            placeholder={`Đáp án ${String.fromCharCode(65 + idx)}`} 
+                                            className={`flex-1 px-3 py-2 rounded-md border outline-none shadow-sm text-slate-900 bg-white ${correctAnswer === idx ? 'border-green-500 ring-2 ring-green-500' : 'border-slate-300'}`} 
+                                        />
+                                        <input type="radio" name="correctAnswer" checked={correctAnswer === idx} onChange={() => setCorrectAnswer(idx)} className="w-5 h-5 cursor-pointer accent-green-600" />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {type === QuestionType.ESSAY && (<div className={`p-5 rounded-xl border space-y-2 ${isDarkMode ? 'bg-green-900/20 border-green-800' : 'bg-green-50 border-green-200'}`}><h3 className="font-bold text-green-600 flex items-center gap-2"><Lightbulb size={18} /> Đáp án mẫu (Bắt buộc):</h3><textarea value={modelAnswer} onChange={(e) => setModelAnswer(e.target.value)} placeholder="Nhập ý chính..." rows={4} className={inputClass} /></div>)}
+                    <div className="pt-2"><button type="submit" disabled={topics.length === 0} className={`flex items-center justify-center gap-2 w-full md:w-auto px-8 py-3 font-bold rounded-full transition-colors shadow-md active:scale-95 ${topics.length === 0 ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-orange-500 hover:bg-orange-600 text-white'}`}><PlusCircle size={20} /> Đăng bài tập</button></div>
+                </form>
+            );
+        };
+
+        // 3. Question List (UPDATED: Show Grade Badge & Empty Msg)
+        const QuestionList = ({ questions, onDelete, isDarkMode, emptyMsg }) => {
+            const cardClass = isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200";
+            const textClass = isDarkMode ? "text-gray-200" : "text-slate-800";
+            const subTextClass = isDarkMode ? "text-gray-400" : "text-slate-600";
+            
+            if (questions.length === 0) return (<div className={`text-center py-12 rounded-xl border border-dashed ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-slate-300'}`}><div className={`inline-flex items-center justify-center w-16 h-16 rounded-full mb-4 ${isDarkMode ? 'bg-gray-700' : 'bg-slate-50'}`}><FileText className="text-slate-400" size={32} /></div><h3 className={`text-lg font-medium ${textClass}`}>{emptyMsg || "Chưa có câu hỏi nào"}</h3></div>);
+
+            return (<div className="space-y-4">{questions.map((q) => (<div key={q.id} className={`group rounded-xl border p-5 shadow-sm border-l-4 border-l-blue-500 ${cardClass}`}><div className="flex justify-between items-start"><div className="space-y-2 flex-1"><div className="flex flex-wrap items-center gap-3"><span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${q.type === QuestionType.MULTIPLE_CHOICE ? 'bg-blue-100 text-blue-700' : 'bg-orange-100 text-orange-700'}`}>{q.type === QuestionType.MULTIPLE_CHOICE ? 'Trắc nghiệm' : 'Tự luận'}</span><span className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${isDarkMode ? 'bg-gray-700 text-gray-300' : 'bg-slate-100 text-slate-600'}`}><Tag size={12} />{q.topic}</span>
+            {/* NEW: Grade Badge */}
+            <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700"><BookMarked size={12} />Khối {q.grade || '12'}</span>
+            </div><h3 className={`font-bold text-lg ${textClass}`}>{q.title}</h3></div><button onClick={() => onDelete(q.id)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={18} /></button></div><div className={`mt-3 pt-3 border-t ${isDarkMode ? 'border-gray-700' : 'border-slate-100'}`}><p className={`${subTextClass} whitespace-pre-wrap font-medium mb-3`}>{q.content}</p>{q.type === QuestionType.MULTIPLE_CHOICE && q.options && (<div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">{q.options.map((opt, idx) => (<div key={idx} className={`flex items-center gap-3 p-3 rounded-lg border text-sm ${q.correctAnswer === idx ? 'bg-green-50/10 border-green-500/50 text-green-600 font-semibold' : (isDarkMode ? 'bg-gray-700/50 border-gray-600 text-gray-300' : 'bg-white border-slate-200 text-slate-600')}`}><div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border ${q.correctAnswer === idx ? 'bg-green-600 text-white border-green-600' : (isDarkMode ? 'bg-gray-600 text-gray-400 border-gray-500' : 'bg-slate-100 text-slate-500 border-slate-300')}`}>{String.fromCharCode(65 + idx)}</div><span>{opt}</span>{q.correctAnswer === idx && <CheckCircle size={16} className="ml-auto text-green-600" />}</div>))}</div>)}{q.type === QuestionType.ESSAY && q.modelAnswer && (<div className={`mt-3 p-3 rounded-lg border text-sm ${isDarkMode ? 'bg-gray-700/50 border-gray-600' : 'bg-slate-50 border-slate-200'}`}><p className={`font-bold flex items-center gap-2 mb-1 ${isDarkMode ? 'text-gray-300' : 'text-slate-700'}`}><Lightbulb size={14} className="text-orange-500" /> Đáp án mẫu:</p><p className={`${isDarkMode ? 'text-gray-400' : 'text-slate-600'} italic whitespace-pre-wrap`}>{q.modelAnswer}</p></div>)}</div></div>))}</div>);
+        };
+
+        // 4. Topic Manager
+        const TopicManager = ({ topics, onAddTopic, onDeleteTopic, isDarkMode }) => {
+            const [newTopic, setNewTopic] = useState('');
+            const cardClass = isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200";
+            const inputClass = isDarkMode ? "bg-gray-700 border-gray-600 text-white" : "bg-white border-slate-300 text-slate-900";
+            
+            const handleAdd = (e) => { e.preventDefault(); if (!newTopic.trim()) return; onAddTopic(newTopic.trim()); setNewTopic(''); };
+            return (<div className={`rounded-2xl shadow-sm border p-6 ${cardClass}`}><div className={`flex items-center gap-3 mb-4 pb-4 border-b ${isDarkMode ? 'border-gray-700' : 'border-slate-100'}`}><div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600"><Layers size={20} /></div><div><h2 className={`text-lg font-bold ${isDarkMode ? 'text-gray-200' : 'text-slate-800'}`}>Quản lý Chủ đề</h2><p className={`text-xs ${isDarkMode ? 'text-gray-500' : 'text-slate-500'}`}>Thêm hoặc xóa môn học</p></div></div><form onSubmit={handleAdd} className="flex gap-2 mb-6"><input type="text" value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Nhập chủ đề mới..." className={`flex-1 px-3 py-2 rounded-lg border text-sm outline-none shadow-sm ${inputClass}`} /><button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white p-2 rounded-lg transition-colors shadow-sm"><Plus size={20} /></button></form><div className="space-y-2 max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">{topics.map((topic, index) => (<div key={index} className={`group flex items-center justify-between p-3 rounded-lg border transition-all ${isDarkMode ? 'bg-gray-700/50 border-gray-600 hover:bg-gray-700' : 'bg-slate-50 border-slate-100 hover:bg-indigo-50 hover:border-indigo-200'}`}><div className="flex items-center gap-2 overflow-hidden"><Tag size={14} className="text-indigo-400 flex-shrink-0" /><span className={`text-sm font-medium truncate ${isDarkMode ? 'text-gray-300' : 'text-slate-700'}`} title={topic}>{topic}</span></div><button onClick={() => { if(window.confirm(`Xóa chủ đề "${topic}"?`)) onDeleteTopic(topic); }} className="text-slate-400 hover:text-red-500 p-1.5 rounded-md opacity-0 group-hover:opacity-100 transition-all"><Trash2 size={16} /></button></div>))}</div></div>);
+        };
+
+        // 5. User Manager (UPDATED: Added Class Selection Logic)
+        const UserManager = ({ users, onAddUser, onDeleteUser, isDarkMode }) => {
+            const [fullName, setFullName] = useState('');
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+            const [role, setRole] = useState(UserRole.STUDENT);
+            const [className, setClassName] = useState(CLASS_LIST[0]);
+
+            const cardClass = isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200";
+            const inputClass = `w-full px-3 py-2 rounded-lg border outline-none ${isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-slate-300 text-slate-900'}`;
+            const labelClass = `block text-sm font-bold mb-1 ${isDarkMode ? 'text-gray-300' : 'text-slate-700'}`;
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if(!fullName || !username || !password) return alert("Vui lòng điền đủ thông tin!");
+                if(users.some(u => u.username === username)) return alert("Tên đăng nhập đã tồn tại!");
+                
+                // Logic: Only students get a className. Teachers get null.
+                const finalClass = role === UserRole.STUDENT ? className : null;
+
+                onAddUser({ fullName, username, password, role, className: finalClass, createdAt: Date.now() });
+                setFullName(''); setUsername(''); setPassword('');
+            };
+
+            return (
+                <div className="grid lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-1"><div className={`rounded-2xl shadow-sm border p-6 sticky top-24 ${cardClass}`}><div className={`flex items-center gap-3 mb-6 pb-4 border-b ${isDarkMode ? 'border-gray-700' : 'border-slate-100'}`}><div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600"><UserPlus size={20} /></div><div><h2 className={`text-lg font-bold ${isDarkMode ? 'text-gray-200' : 'text-slate-800'}`}>Tạo tài khoản</h2></div></div><form onSubmit={handleSubmit} className="space-y-4"><div><label className={labelClass}>Họ và tên</label><input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputClass} placeholder="Nguyễn Văn A" required /></div><div><label className={labelClass}>Username</label><input type="text" value={username} onChange={(e) => setUsername(e.target.value)} className={inputClass} placeholder="hocsinh1" required /></div><div><label className={labelClass}>Mật khẩu</label><input type="text" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} placeholder="123456" required /></div><div><label className={labelClass}>Vai trò</label><select value={role} onChange={(e) => setRole(e.target.value)} className={inputClass}><option value={UserRole.STUDENT}>Học sinh</option><option value={UserRole.TEACHER}>Giáo viên</option></select></div>
+                    {/* Class Selection - Only for Students */}
+                    {role === UserRole.STUDENT && (<div><label className={labelClass}>Lớp</label><select value={className} onChange={(e) => setClassName(e.target.value)} className={inputClass}>{CLASS_LIST.map(c => <option key={c} value={c}>{c}</option>)}</select></div>)}
+                    <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-md transition-colors flex items-center justify-center gap-2"><Plus size={18} /> Tạo tài khoản</button></form></div></div>
+                    <div className="lg:col-span-2"><div className={`rounded-2xl shadow-sm border overflow-hidden ${cardClass}`}><div className={`p-6 border-b flex justify-between items-center ${isDarkMode ? 'border-gray-700' : 'border-slate-100'}`}><h2 className={`text-lg font-bold ${isDarkMode ? 'text-gray-200' : 'text-slate-800'}`}>Danh sách tài khoản <span className="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full ml-2">{users.length}</span></h2></div><div className="overflow-x-auto"><table className="w-full"><thead className={`text-xs font-bold uppercase ${isDarkMode ? 'bg-gray-700 text-gray-400' : 'bg-slate-50 text-slate-500'}`}><tr><th className="px-6 py-4 text-left">Người dùng</th><th className="px-6 py-4 text-left">Lớp</th><th className="px-6 py-4 text-left">Username</th><th className="px-6 py-4 text-left">Vai trò</th><th className="px-6 py-4 text-right">Thao tác</th></tr></thead><tbody className={`divide-y ${isDarkMode ? 'divide-gray-700' : 'divide-slate-100'}`}>{users.map(u => (<tr key={u.id} className={isDarkMode ? 'hover:bg-gray-700' : 'hover:bg-slate-50'}><td className="px-6 py-4"><div className="flex items-center gap-3"><div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center">{u.avatar?.includes('http') ? <img src={u.avatar} className="w-8 h-8 rounded-full"/> : u.avatar || '👤'}</div><span className={`font-bold text-sm ${isDarkMode ? 'text-gray-200' : 'text-slate-700'}`}>{u.fullName}</span></div></td><td className={`px-6 py-4 text-sm font-bold ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`}>{u.className || '-'}</td><td className={`px-6 py-4 text-sm ${isDarkMode ? 'text-gray-400' : 'text-slate-600'}`}>{u.username}</td><td className="px-6 py-4">{u.role === UserRole.TEACHER ? <span className="text-xs font-bold bg-purple-100 text-purple-700 px-2 py-1 rounded">Giáo viên</span> : <span className="text-xs font-bold bg-green-100 text-green-700 px-2 py-1 rounded">Học sinh</span>}</td><td className="px-6 py-4 text-right"><button onClick={() => { if(window.confirm(`Xóa tài khoản ${u.username}?`)) onDeleteUser(u.id); }} className="text-slate-400 hover:text-red-600 p-2 rounded-lg"><Trash2 size={16} /></button></td></tr>))}</tbody></table></div></div></div>
+                </div>
+            );
+        };
+
+        // 6. Settings Manager (NEW & COMPLETE)
+        const SettingsManager = ({ user, isDarkMode, toggleTheme, onUpdateUser }) => {
+            const [displayName, setDisplayName] = useState(user.fullName || '');
+            const [selectedAvatar, setSelectedAvatar] = useState(user.avatar || '👤');
+            const [oldPass, setOldPass] = useState('');
+            const [newPass, setNewPass] = useState('');
+            const [confirmPass, setConfirmPass] = useState('');
+
+            const cardClass = isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200";
+            const inputClass = `w-full px-4 py-2 rounded-lg border outline-none ${isDarkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-slate-300 text-slate-900'}`;
+            const labelClass = `block text-sm font-bold mb-2 ${isDarkMode ? 'text-gray-300' : 'text-slate-700'}`;
+            const headingClass = `text-lg font-bold mb-4 ${isDarkMode ? 'text-gray-200' : 'text-slate-800'}`;
+
+            // Handle Profile Update
+            const handleUpdateProfile = async (e) => {
+                e.preventDefault();
+                try {
+                    const userRef = doc(db, 'users', user.id);
+                    await updateDoc(userRef, { fullName: displayName, avatar: selectedAvatar });
+                    onUpdateUser({ ...user, fullName: displayName, avatar: selectedAvatar });
+                    alert("Cập nhật hồ sơ thành công!");
+                } catch (error) { alert("Lỗi cập nhật: " + error.message); }
+            };
+
+            // Handle Password Change
+            const handleChangePassword = async (e) => {
+                e.preventDefault();
+                if (newPass !== confirmPass) return alert("Mật khẩu mới không khớp!");
+                if (oldPass !== user.password) return alert("Mật khẩu cũ không đúng!"); // Note: In real app, verify via auth provider
+                try {
+                    const userRef = doc(db, 'users', user.id);
+                    await updateDoc(userRef, { password: newPass });
+                    alert("Đổi mật khẩu thành công!");
+                    setOldPass(''); setNewPass(''); setConfirmPass('');
+                } catch (error) { alert("Lỗi: " + error.message); }
+            };
+
+            // Handle Danger Zone (Delete All Submissions)
+            const handleResetClasses = async () => {
+                if(!window.confirm("CẢNH BÁO: Hành động này sẽ xóa TOÀN BỘ bài làm của tất cả học sinh. Không thể hoàn tác. Bạn có chắc chắn không?")) return;
+                try {
+                    const batch = writeBatch(db);
+                    const q = query(collection(db, "submissions"));
+                    const snapshot = await getDocs(q);
+                    snapshot.forEach((doc) => batch.delete(doc.ref));
+                    await batch.commit();
+                    alert("Đã xóa toàn bộ dữ liệu bài làm!");
+                    window.location.reload(); 
+                } catch (e) { alert("Lỗi: " + e.message); }
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto space-y-6">
+                    <h1 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>Cài đặt hệ thống</h1>
+                    
+                    {/* A. Interface */}
+                    <div className={`rounded-2xl shadow-sm border p-6 ${cardClass}`}>
+                        <h2 className={headingClass}>Giao diện & Trải nghiệm</h2>
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className={`p-2 rounded-lg ${isDarkMode ? 'bg-indigo-900 text-indigo-300' : 'bg-indigo-100 text-indigo-600'}`}>{isDarkMode ? <Moon size={24}/> : <Sun size={24}/>}</div>
+                                <div><p className={`font-bold ${isDarkMode ? 'text-gray-200' : 'text-slate-800'}`}>Chế độ Ban đêm (Dark Mode)</p><p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-slate-500'}`}>Chuyển đổi giao diện sáng/tối</p></div>
+                            </div>
+                            <label className="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" className="sr-only peer" checked={isDarkMode} onChange={toggleTheme} />
+                                <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    {/* B. Profile */}
+                    <div className={`rounded-2xl shadow-sm border p-6 ${cardClass}`}>
+                        <h2 className={headingClass}>Hồ sơ cá nhân</h2>
+                        <form onSubmit={handleUpdateProfile} className="space-y-6">
+                            <div><label className={labelClass}>Tên hiển thị</label><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={inputClass} /></div>
+                            <div>
+                                <label className={labelClass}>Chọn Avatar</label>
+                                <div className="flex flex-wrap gap-3 mt-2">
+                                    {AVATAR_EMOJIS.map(emoji => (
+                                        <button key={emoji} type="button" onClick={() => setSelectedAvatar(emoji)} className={`w-10 h-10 flex items-center justify-center text-xl rounded-full border-2 transition-transform hover:scale-110 ${selectedAvatar === emoji ? 'border-blue-500 bg-blue-50' : (isDarkMode ? 'border-gray-600 bg-gray-700' : 'border-slate-200 bg-slate-50')}`}>{emoji}</button>
+                                    ))}
+                                </div>
+                            </div>
+                            <button type="submit" className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-sm flex items-center gap-2"><Save size={18} /> Lưu thay đổi</button>
+                        </form>
+                    </div>
+
+                    {/* C. Security */}
+                    <div className={`rounded-2xl shadow-sm border p-6 ${cardClass}`}>
+                        <h2 className={headingClass}>Bảo mật</h2>
+                        <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
+                            <div><label className={labelClass}>Mật khẩu cũ</label><input type="password" value={oldPass} onChange={(e) => setOldPass(e.target.value)} className={inputClass} required /></div>
+                            <div><label className={labelClass}>Mật khẩu mới</label><input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} className={inputClass} required /></div>
+                            <div><label className={labelClass}>Nhập lại mật khẩu mới</label><input type="password" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} className={inputClass} required /></div>
+                            <button type="submit" className="px-6 py-2 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-lg shadow-sm flex items-center gap-2"><Lock size={18} /> Đổi mật khẩu</button>
+                        </form>
+                    </div>
+
+                    {/* D. Danger Zone (Teacher Only) */}
+                    {user.role === UserRole.TEACHER && (
+                        <div className={`rounded-2xl shadow-sm border border-red-200 p-6 ${isDarkMode ? 'bg-red-900/10' : 'bg-red-50'}`}>
+                            <h2 className="text-lg font-bold text-red-600 mb-2 flex items-center gap-2"><AlertTriangle size={20}/> Khu vực nguy hiểm</h2>
+                            <p className={`text-sm mb-4 ${isDarkMode ? 'text-red-200' : 'text-red-700'}`}>Xóa toàn bộ dữ liệu bài làm của học sinh để bắt đầu lớp học mới.</p>
+                            <button onClick={handleResetClasses} className="px-6 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow-sm">Xóa tất cả bài làm</button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // 7. Student View (UPDATED: FILTER LOGIC)
+        const StudentView = ({ questions, topics, currentUser, onSubmit, isDarkMode, userClass }) => {
+            const [selectedTopic, setSelectedTopic] = useState(null);
+            const [userAnswers, setUserAnswers] = useState({});
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const [showResults, setShowResults] = useState(false);
+            
+            const cardClass = isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200";
+            const textClass = isDarkMode ? "text-gray-200" : "text-slate-800";
+
+            // FILTER: Get Grade from Class Name (e.g. "10A" -> "10")
+            const studentGrade = userClass ? userClass.substring(0, 2) : '12';
+
+            const filteredQuestions = selectedTopic ? questions.filter(q => {
+                const topicMatch = q.topic === selectedTopic;
+                // LOGIC: Default to Grade 12 if 'grade' field is missing (legacy data)
+                const gradeMatch = (q.grade || '12') === studentGrade;
+                return topicMatch && gradeMatch;
+            }) : [];
+
+            // Only show topics that have relevant questions
+            const visibleTopics = topics.filter(topic => {
+                return questions.some(q => q.topic === topic && (q.grade || '12') === studentGrade);
+            });
+
+            const handleSelectAnswer = (qid, val) => setUserAnswers(prev => ({ ...prev, [qid]: val }));
+            const calculateScore = () => { let score = 0, maxScore = 0; filteredQuestions.forEach(q => { if (q.type === QuestionType.MULTIPLE_CHOICE) { maxScore += 10; if (userAnswers[q.id] === q.correctAnswer) score += 10; } else { maxScore += 10; } }); return { score, maxScore }; };
+            const handleSubmit = () => { if (Object.keys(userAnswers).length === 0 && !window.confirm("Nộp giấy trắng?")) return; setIsSubmitting(true); setTimeout(() => { const { score, maxScore } = calculateScore(); if (onSubmit && selectedTopic && currentUser) onSubmit({ topic: selectedTopic, studentUsername: currentUser, score, maxScore, submittedAt: Date.now(), answers: userAnswers }); setIsSubmitting(false); setShowResults(true); }, 1500); };
+            const handleRetry = () => { setUserAnswers({}); setShowResults(false); setIsSubmitting(false); };
+            
+            if (!selectedTopic) return (<div className="space-y-8"><div className="text-center mb-8 bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-8 rounded-2xl shadow-lg"><h2 className="text-3xl font-bold">Góc Học Tập - Khối {studentGrade}</h2><p className="opacity-90 mt-2">Chọn chủ đề để bắt đầu!</p></div><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{visibleTopics.map((topic, idx) => { const qCount = questions.filter(q => q.topic === topic && (q.grade || '12') === studentGrade).length; const colors = ['bg-blue-50 text-blue-700', 'bg-orange-50 text-orange-700', 'bg-green-50 text-green-700', 'bg-purple-50 text-purple-700']; return (<div key={topic} onClick={() => setSelectedTopic(topic)} className={`cursor-pointer rounded-2xl p-6 border-2 border-transparent shadow-sm ${isDarkMode ? 'bg-gray-800 border-gray-700 text-gray-200 hover:border-blue-500' : colors[idx % 4]}`}><div className={`flex items-center gap-4 mb-3 ${isDarkMode ? 'text-gray-200' : ''}`}><div className={`w-12 h-12 rounded-xl flex items-center justify-center ${isDarkMode ? 'bg-gray-700' : 'bg-white/50'}`}><FolderOpen size={24} /></div><h3 className="text-lg font-bold leading-tight flex-1">{topic}</h3></div><div className={`flex items-center text-sm font-medium opacity-80 gap-2 ${isDarkMode ? 'text-gray-400' : ''}`}><BookOpen size={16} /><span>{qCount} bài tập</span></div></div>); })}</div></div>);
+            if (isSubmitting) return (<div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white/90 backdrop-blur-sm"><div className="relative"><div className="w-20 h-20 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div><BrainCircuit className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-blue-600" size={32} /></div><h2 className="mt-6 text-xl font-bold text-slate-800 animate-pulse">AI đang chấm bài...</h2></div>);
+            if (showResults) { const { score, maxScore } = calculateScore(); const feedback = score/maxScore >= 0.9 ? "Tuyệt vời!" : score/maxScore >= 0.5 ? "Khá tốt." : "Cố gắng hơn nhé."; return (<div className="max-w-4xl mx-auto pb-12"><div className={`rounded-2xl shadow-xl border overflow-hidden mb-6 ${cardClass}`}><div className="bg-gradient-to-r from-indigo-600 to-blue-600 p-8 text-center text-white"><h2 className="text-2xl font-bold mb-2">Kết Quả</h2><div className="text-6xl font-black mb-2">{score}<span className="text-3xl font-medium opacity-70">/{maxScore}</span></div><p className="inline-block bg-white/20 px-4 py-1.5 rounded-full text-sm font-medium backdrop-blur-md">AI Nhận xét: "{feedback}"</p></div><div className="p-6 space-y-6">{filteredQuestions.map((q, idx) => { const uAns = userAnswers[q.id]; const isCorrect = q.type === QuestionType.MULTIPLE_CHOICE && uAns === q.correctAnswer; return (<div key={q.id} className={`p-4 rounded-xl border-l-4 ${isCorrect || q.type===QuestionType.ESSAY ? 'border-green-500 bg-green-50/50' : 'border-red-500 bg-red-50/50'}`}><div className="flex gap-2 mb-2"><span className="font-bold text-slate-700">Câu {idx + 1}:</span><span className="font-medium text-slate-800 flex-1">{q.title}</span>{q.type===QuestionType.MULTIPLE_CHOICE && (isCorrect ? <span className="text-green-600 font-bold text-sm flex items-center gap-1"><Check size={16}/> Đúng</span> : <span className="text-red-600 font-bold text-sm flex items-center gap-1"><XCircle size={16}/> Sai</span>)}</div>{q.type === QuestionType.MULTIPLE_CHOICE ? (<div className="ml-6 text-sm space-y-1"><p className="text-slate-600">Bạn chọn: <strong>{uAns!==undefined ? String.fromCharCode(65+uAns) : '...'}</strong></p>{!isCorrect && <p className="text-green-700 font-bold">Đáp án: {String.fromCharCode(65+q.correctAnswer)}</p>}</div>) : (<div className="ml-6 space-y-3 mt-2"><div className="bg-white p-3 rounded-lg border border-slate-200"><p className="text-xs text-slate-500 font-bold mb-1">BÀI LÀM:</p><p className="text-slate-800 whitespace-pre-wrap">{uAns}</p></div><div className="bg-green-100 p-3 rounded-lg border border-green-200"><p className="text-xs text-green-700 font-bold mb-1">GỢI Ý:</p><p className="text-green-900 whitespace-pre-wrap">{q.modelAnswer}</p></div></div>)}</div>); })}</div><div className={`p-6 border-t flex justify-center gap-4 ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-slate-50 border-slate-200'}`}><button onClick={() => setSelectedTopic(null)} className={`px-6 py-2 rounded-lg font-bold transition-colors ${isDarkMode ? 'text-gray-300 hover:bg-gray-700' : 'text-slate-600 hover:bg-slate-200'}`}><ArrowLeft className="inline mr-2" size={18}/> Quay về</button><button onClick={handleRetry} className="px-6 py-2 rounded-lg font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-md transition-colors"><RotateCcw className="inline mr-2" size={18}/> Làm lại</button></div></div></div>); }
+            return (<div className="space-y-6 max-w-4xl mx-auto pb-24"><button onClick={() => setSelectedTopic(null)} className={`flex items-center gap-2 font-bold transition-colors mb-4 px-4 py-2 rounded-full shadow-sm border ${isDarkMode ? 'bg-gray-800 border-gray-700 text-gray-300 hover:text-white' : 'bg-white border-slate-200 text-slate-600 hover:text-blue-600'}`}><ArrowLeft size={20} /> Quay lại</button><div className="bg-gradient-to-r from-orange-400 to-orange-500 rounded-2xl p-6 text-white shadow-md mb-8"><h2 className="text-2xl font-bold">{selectedTopic}</h2><p className="opacity-90 mt-1 font-medium">Hoàn thành bài tập để ghi điểm!</p></div><div className="space-y-8">{filteredQuestions.length === 0 ? <div className={`text-center py-16 rounded-2xl border-2 border-dashed ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-slate-300'}`}><p className={`${isDarkMode ? 'text-gray-500' : 'text-slate-500'} text-lg`}>Chưa có bài tập nào.</p></div> : filteredQuestions.map((q, idx) => (<div key={q.id} className={`rounded-xl shadow-sm border overflow-hidden ${cardClass}`}><div className={`px-6 py-4 border-b flex justify-between items-center ${isDarkMode ? 'bg-blue-900/30 border-gray-700' : 'bg-blue-50 border-blue-100'}`}><span className={`font-bold text-lg ${isDarkMode ? 'text-blue-300' : 'text-blue-800'}`}>Câu {idx+1}</span><span className={`text-xs font-bold px-3 py-1 rounded-full uppercase ${q.type===QuestionType.MULTIPLE_CHOICE?'bg-blue-200 text-blue-800':'bg-orange-200 text-orange-800'}`}>{q.type===QuestionType.MULTIPLE_CHOICE?'Trắc nghiệm':'Tự luận'}</span></div><div className="p-6"><h3 className={`text-lg font-medium mb-6 ${textClass}`}>{q.title}</h3><p className={`text-lg mb-6 leading-relaxed font-medium ${isDarkMode ? 'text-gray-300' : 'text-slate-700'}`}>{q.content}</p>{q.type === QuestionType.MULTIPLE_CHOICE && q.options && (<div className="grid grid-cols-1 md:grid-cols-2 gap-4">{q.options.map((opt, optIdx) => { const isSelected = userAnswers[q.id] === optIdx; return <button key={optIdx} onClick={() => handleSelectAnswer(q.id, optIdx)} className={`relative flex items-center gap-4 p-4 rounded-xl border-2 text-left transition-all duration-200 group ${isSelected ? 'border-blue-500 bg-blue-50 text-blue-900 shadow-md' : (isDarkMode ? 'border-gray-600 hover:border-blue-400 hover:bg-gray-700 text-gray-300' : 'border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-700')}`}><div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm border-2 transition-colors ${isSelected ? 'bg-blue-500 text-white border-blue-500' : (isDarkMode ? 'bg-gray-700 text-gray-400 border-gray-500' : 'bg-white text-slate-500 border-slate-300 group-hover:border-blue-400')}`}>{String.fromCharCode(65 + optIdx)}</div><span className="font-medium">{opt}</span>{isSelected && <Check size={20} className="absolute right-4 text-blue-500" />}</button>; })}</div>)}{q.type === QuestionType.ESSAY && <textarea className={`w-full p-4 rounded-xl border outline-none transition-all ${isDarkMode ? 'bg-gray-700 border-gray-600 text-white focus:border-blue-500' : 'bg-slate-50 border-slate-300 focus:bg-white focus:border-blue-500'}`} rows={4} placeholder="Nhập câu trả lời..." value={userAnswers[q.id] || ''} onChange={(e) => handleSelectAnswer(q.id, e.target.value)} />}</div></div>))}</div>{filteredQuestions.length > 0 && <div className={`fixed bottom-0 left-0 right-0 p-4 border-t shadow z-10 flex justify-center ${isDarkMode ? 'bg-gray-900 border-gray-700' : 'bg-white border-slate-200'}`}><button onClick={handleSubmit} className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-lg px-12 py-3 rounded-full shadow-lg transition-transform active:scale-95"><Send size={20} /> NỘP BÀI</button></div>}</div>);
+        };
+
+        // 8. Student History
+        const StudentHistory = ({ submissions, questions, topics, currentUser, isDarkMode }) => {
+            const userSubmissions = submissions.filter(s => s.studentUsername === currentUser);
+            const cardClass = isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200";
+            const textClass = isDarkMode ? "text-gray-200" : "text-slate-800";
+            
+            return (<div className="max-w-5xl mx-auto space-y-6"><div className={`p-6 rounded-2xl shadow-sm border ${cardClass}`}><h2 className={`text-2xl font-bold mb-2 ${textClass}`}>Lịch sử học tập</h2><p className={isDarkMode ? 'text-gray-400' : 'text-slate-500'}>Tiến độ hoàn thành bài tập.</p></div><div className={`rounded-2xl shadow-sm border overflow-hidden ${cardClass}`}><div className="overflow-x-auto"><table className="w-full"><thead className={`border-b ${isDarkMode ? 'bg-gray-700 border-gray-600 text-gray-300' : 'bg-slate-50 border-slate-200 text-slate-500'} text-xs font-bold uppercase`}><tr><th className="px-6 py-4 text-left">Chủ đề</th><th className="px-6 py-4 text-left">Trạng thái</th><th className="px-6 py-4 text-left w-1/4">Tiến độ</th><th className="px-6 py-4 text-left">Điểm</th><th className="px-6 py-4 text-left">Ngày nộp</th></tr></thead><tbody className={`divide-y ${isDarkMode ? 'divide-gray-700' : 'divide-slate-100'}`}>{topics.map((topic) => { const totalQuestions = questions.filter(q => q.topic === topic).length; const submission = userSubmissions.filter(s => s.topic === topic).sort((a, b) => b.submittedAt - a.submittedAt)[0]; const isCompleted = !!submission; const progress = isCompleted ? 100 : 0; if (totalQuestions === 0) return null; return (<tr key={topic} className={`transition-colors ${isDarkMode ? 'hover:bg-gray-700' : 'hover:bg-slate-50'}`}><td className="px-6 py-4"><div className={`font-bold ${textClass}`}>{topic}</div><div className={`text-xs mt-1 ${isDarkMode ? 'text-gray-400' : 'text-slate-500'}`}>{totalQuestions} câu hỏi</div></td><td className="px-6 py-4">{isCompleted ? <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700"><CheckCircle2 size={14} /> Hoàn thành</span> : <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500"><Circle size={14} /> Chưa làm</span>}</td><td className="px-6 py-4"><div className="flex items-center gap-3"><div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden"><div className={`h-full rounded-full transition-all duration-500 ${isCompleted ? 'bg-green-500' : 'bg-slate-300'}`} style={{ width: `${progress}%` }} /></div><span className="text-sm font-bold text-slate-600 w-10 text-right">{progress}%</span></div></td><td className="px-6 py-4">{isCompleted ? <div className={`font-bold flex items-center gap-1 ${textClass}`}><Award size={16} className="text-orange-500" />{submission.score}/{submission.maxScore}</div> : <span className="text-slate-400 font-medium">--</span>}</td><td className="px-6 py-4">{isCompleted ? <div className={`text-sm flex items-center gap-1 ${isDarkMode ? 'text-gray-400' : 'text-slate-600'}`}><Clock size={14} className="text-slate-400" />{new Date(submission.submittedAt).toLocaleDateString('vi-VN')}</div> : <span className="text-slate-400 text-sm">--</span>}</td></tr>); })}{topics.length === 0 && <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500 italic">Chưa có dữ liệu.</td></tr>}</tbody></table></div></div></div>);
+        };
+
+        // 9. Login Screen
+        const LoginScreen = ({ onLogin, db }) => {
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+            const [error, setError] = useState('');
+            const [loading, setLoading] = useState(false);
+
+            const handleSubmit = async (e) => {
+                e.preventDefault(); setError(''); if (!username.trim() || !password.trim()) return setError('Vui lòng nhập đầy đủ!');
+                setLoading(true);
+                try {
+                    if (username === 'admin' && password === '123') { setTimeout(() => { onLogin({ id: 'admin_id', username: 'admin', fullName: 'Super Admin', role: UserRole.TEACHER, password: '123', avatar: '👨‍💻' }); }, 800); return; }
+                    const q = query(collection(db, 'users'), where('username', '==', username), where('password', '==', password));
+                    const snapshot = await getDocs(q);
+                    if (!snapshot.empty) { onLogin({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() }); } else { setError('Sai tên đăng nhập hoặc mật khẩu!'); setLoading(false); }
+                } catch (err) { setError('Lỗi kết nối. Vui lòng thử lại.'); setLoading(false); }
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
+                    <div className="mb-8 text-center"><div className="w-20 h-20 bg-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg rotate-3 transform hover:rotate-6 transition-transform"><GraduationCap size={40} className="text-white" /></div><h1 className="text-4xl font-bold text-blue-700 tracking-tight">ICT CLUB</h1><p className="text-slate-500 mt-2 font-medium">Cổng thông tin học tập trực tuyến</p></div>
+                    <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden"><div className="p-8 space-y-6"><div className="text-center"><h2 className="text-xl font-bold text-slate-800">Đăng nhập</h2><p className="text-sm text-slate-500 mt-1">Chỉ dành cho thành viên CLB</p></div><form onSubmit={handleSubmit} className="space-y-4">{error && <div className="bg-red-50 text-red-600 text-sm py-2 px-4 rounded-lg font-medium flex items-center gap-2"><Shield size={16}/> {error}</div>}<div className="space-y-2"><label className="text-sm font-bold text-slate-700 ml-1">Tên đăng nhập</label><div className="relative"><input type="text" value={username} onChange={(e) => setUsername(e.target.value)} className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:border-blue-500 focus:bg-white bg-slate-50 outline-none" placeholder="Nhập username..." disabled={loading} /><UserIcon className="absolute left-3 top-3.5 text-slate-400" size={18} /></div></div><div className="space-y-2"><label className="text-sm font-bold text-slate-700 ml-1">Mật khẩu</label><div className="relative"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:border-blue-500 focus:bg-white bg-slate-50 outline-none" placeholder="••••••••" disabled={loading} /><Lock className="absolute left-3 top-3.5 text-slate-400" size={18}/></div></div><button type="submit" disabled={loading} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg flex items-center justify-center gap-2 transition-transform active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed">{loading ? <Loader2 size={20} className="animate-spin" /> : <>Đăng nhập <ArrowRight size={20} /></>}</button></form></div></div>
+                </div>
+            );
+        };
+
+        // 10. Class Manager (UPDATED: Grid View & Drill-down with Sorting by First Name)
+        const ClassManager = ({ users, submissions, isDarkMode }) => {
+            const [selectedClass, setSelectedClass] = useState(null);
+            
+            const cardClass = isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200";
+            const textClass = isDarkMode ? "text-gray-200" : "text-slate-800";
+            const hoverClass = isDarkMode ? "hover:border-blue-500" : "hover:border-blue-400";
+
+            // Filter out teacher, only students
+            const allStudents = users.filter(u => u.role === UserRole.STUDENT);
+
+            // 10A. VIEW: CLASS GRID
+            if (!selectedClass) {
+                return (
+                    <div className="max-w-6xl mx-auto space-y-6">
+                         <div className={`p-6 rounded-2xl shadow-sm border ${cardClass}`}>
+                            <h2 className={`text-2xl font-bold ${textClass}`}>Quản lý Lớp học</h2>
+                            <p className={isDarkMode ? 'text-gray-400' : 'text-slate-500'}>Chọn một lớp để xem danh sách học sinh.</p>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                            {CLASS_LIST.map(cls => {
+                                const count = allStudents.filter(u => u.className === cls).length;
+                                return (
+                                    <div key={cls} onClick={() => setSelectedClass(cls)} className={`cursor-pointer group relative p-6 rounded-2xl border-2 border-transparent transition-all shadow-sm ${isDarkMode ? 'bg-gray-800' : 'bg-white'} ${hoverClass}`}>
+                                        <div className="absolute top-4 right-4 opacity-50"><Folder size={48} className={isDarkMode ? 'text-gray-600' : 'text-blue-100'} strokeWidth={1} /></div>
+                                        <div className="relative z-10">
+                                            <div className={`w-12 h-12 rounded-xl mb-4 flex items-center justify-center text-xl font-bold ${isDarkMode ? 'bg-blue-900/50 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>{cls.substring(0,2)}</div>
+                                            <h3 className={`text-lg font-bold mb-1 ${textClass}`}>Lớp {cls}</h3>
+                                            <div className="flex items-center gap-2 text-sm font-medium text-slate-500">
+                                                <Users size={16} />
+                                                <span>{count} học sinh</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                );
+            }
+
+            // 10B. VIEW: STUDENT LIST (DRILL-DOWN)
+            // UPDATED: Added sort by First Name (Ten) alphabetically (A-Z)
+            const classStudents = allStudents
+                .filter(u => u.className === selectedClass)
+                .sort((a, b) => {
+                    const nameA = a.fullName ? a.fullName.trim().split(' ').pop() : '';
+                    const nameB = b.fullName ? b.fullName.trim().split(' ').pop() : '';
+                    return nameA.localeCompare(nameB);
+                });
+            
+            return (
+                <div className="max-w-6xl mx-auto space-y-6">
+                    <div className="flex items-center gap-4 mb-4">
+                        <button onClick={() => setSelectedClass(null)} className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold transition-colors ${isDarkMode ? 'bg-gray-800 text-white hover:bg-gray-700' : 'bg-white text-slate-700 hover:bg-slate-100'}`}>
+                            <ArrowLeft size={18} /> Quay lại
+                        </button>
+                        <h2 className={`text-2xl font-bold ${textClass}`}>Danh sách Lớp {selectedClass}</h2>
+                        <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2 py-1 rounded-full">{classStudents.length} học sinh</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {classStudents.map(student => { 
+                            const studentSubs = submissions.filter(s => s.studentUsername === student.username); 
+                            const totalScore = studentSubs.reduce((acc, curr) => acc + curr.score, 0); 
+                            return (
+                                <div key={student.id} className={`rounded-xl border p-5 shadow-sm hover:shadow-md transition-all flex flex-col gap-4 ${cardClass}`}>
+                                    <div className="flex items-center gap-4">
+                                        <div className="w-12 h-12 rounded-full bg-slate-200 flex items-center justify-center text-2xl">{student.avatar?.includes('http') ? <img src={student.avatar} className="w-12 h-12 rounded-full"/> : student.avatar || '👤'}</div>
+                                        <div>
+                                            <h3 className={`font-bold ${textClass}`}>{student.fullName}</h3>
+                                            <p className="text-sm text-slate-500">@{student.username}</p>
+                                        </div>
+                                    </div>
+                                    <div className={`grid grid-cols-2 gap-2 mt-2 p-3 rounded-lg ${isDarkMode ? 'bg-gray-700' : 'bg-slate-50'}`}>
+                                        <div className="text-center">
+                                            <p className="text-xs text-slate-500 uppercase font-bold">Bài đã nộp</p>
+                                            <p className="text-lg font-bold text-blue-600">{studentSubs.length}</p>
+                                        </div>
+                                        <div className={`text-center border-l ${isDarkMode ? 'border-gray-600' : 'border-slate-200'}`}>
+                                            <p className="text-xs text-slate-500 uppercase font-bold">Tổng điểm</p>
+                                            <p className="text-lg font-bold text-orange-600">{totalScore}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            ); 
+                        })}
+                        {classStudents.length === 0 && <div className={`col-span-full py-16 text-center rounded-xl border border-dashed ${isDarkMode ? 'bg-gray-800 border-gray-700 text-gray-500' : 'bg-white border-slate-300 text-slate-500'}`}>Chưa có học sinh nào trong lớp này.</div>}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- MAIN APP ---
+        const App = () => {
+            const [user, setUser] = useState(null);
+            const [questions, setQuestions] = useState([]);
+            const [topics, setTopics] = useState([]);
+            const [submissions, setSubmissions] = useState([]);
+            const [users, setUsers] = useState([]);
+            const [activeTab, setActiveTab] = useState('dashboard');
+            // NEW: Filter State for Grade
+            const [filterGrade, setFilterGrade] = useState('ALL');
+            
+            // DARK MODE STATE
+            const [isDarkMode, setIsDarkMode] = useState(() => {
+                const saved = localStorage.getItem('isDarkMode');
+                return saved ? JSON.parse(saved) : false;
+            });
+
+            useEffect(() => {
+                localStorage.setItem('isDarkMode', JSON.stringify(isDarkMode));
+                if (isDarkMode) document.documentElement.classList.add('dark');
+                else document.documentElement.classList.remove('dark');
+            }, [isDarkMode]);
+
+            const toggleTheme = () => setIsDarkMode(prev => !prev);
+
+            // FETCH DATA
+            useEffect(() => {
+                const fetchData = async () => {
+                    try {
+                        const qSnap = await getDocs(collection(db, 'questions'));
+                        const qList = qSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                        setQuestions(qList);
+                        const fetchedTopics = [...new Set(qList.map(q => q.topic))];
+                        setTopics(fetchedTopics);
+
+                        const sSnap = await getDocs(collection(db, 'submissions'));
+                        const sList = sSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                        setSubmissions(sList);
+
+                        if (user?.role === UserRole.TEACHER) {
+                            const uSnap = await getDocs(collection(db, 'users'));
+                            const uList = uSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                            setUsers(uList);
+                        }
+                    } catch (error) { console.error("Error fetching data:", error); }
+                };
+                fetchData();
+            }, [user]);
+
+            const handleLogin = (u) => { setUser(u); setActiveTab(u.role === UserRole.TEACHER ? 'dashboard' : 'student'); };
+            const handleLogout = () => { setUser(null); setActiveTab('dashboard'); };
+            const handleUpdateUser = (updatedUser) => { setUser(updatedUser); }; // Update local state
+
+            const handleAddQuestion = async (newQ) => { try { const qData = { ...newQ, createdAt: Date.now() }; const docRef = await addDoc(collection(db, 'questions'), qData); setQuestions(prev => [{ id: docRef.id, ...qData }, ...prev]); if(!topics.includes(newQ.topic)) setTopics(prev => [...prev, newQ.topic]); } catch (e) { alert("Lỗi: " + e.message); } };
+            const handleDeleteQuestion = async (id) => { if(!window.confirm("Xóa câu hỏi?")) return; await deleteDoc(doc(db, 'questions', id)); setQuestions(prev => prev.filter(q => q.id !== id)); };
+            const handleAddTopic = (t) => setTopics(prev => prev.includes(t) ? prev : [...prev, t]);
+            const handleDeleteTopic = (t) => setTopics(prev => prev.filter(topic => topic !== t));
+            const handleSubmission = async (subData) => { const docRef = await addDoc(collection(db, 'submissions'), subData); setSubmissions(prev => [{ id: docRef.id, ...subData }, ...prev]); };
+
+            const handleAddUser = async (userData) => { try { const finalUser = { ...userData, avatar: '👤' }; const docRef = await addDoc(collection(db, 'users'), finalUser); setUsers(prev => [...prev, { id: docRef.id, ...finalUser }]); alert("Tạo thành công!"); } catch (e) { alert("Lỗi: " + e.message); } };
+            const handleDeleteUser = async (id) => { try { await deleteDoc(doc(db, 'users', id)); setUsers(prev => prev.filter(u => u.id !== id)); } catch (e) { alert("Lỗi xóa: " + e.message); } };
+
+            // LOGIC: Filter Questions for Teacher Dashboard
+            const filteredRepoQuestions = filterGrade === 'ALL' 
+                ? questions 
+                : questions.filter(q => (q.grade || '12') === filterGrade);
+
+            const getMenuItems = () => user?.role === UserRole.TEACHER ? [
+                { id: 'dashboard', label: 'Kho bài giảng', icon: <BookOpen size={20} /> },
+                { id: 'classes', label: 'Quản lý Lớp học', icon: <GraduationCap size={20} /> },
+                { id: 'users', label: 'Quản lý Tài khoản', icon: <Users size={20} /> },
+                { id: 'settings', label: 'Cài đặt', icon: <Settings size={20} /> },
+            ] : [
+                { id: 'student', label: 'Góc học tập', icon: <GraduationCap size={20} /> },
+                { id: 'history', label: 'Lịch sử làm bài', icon: <Star size={20} /> },
+                { id: 'settings', label: 'Cài đặt', icon: <Settings size={20} /> },
+            ];
+
+            if (!user) return <LoginScreen onLogin={handleLogin} db={db} />;
+
+            return (
+                <DashboardLayout menuItems={getMenuItems()} activeTab={activeTab} onTabChange={setActiveTab} user={user} onLogout={handleLogout} isDarkMode={isDarkMode}>
+                    {activeTab === 'student' && user.role === UserRole.STUDENT && <StudentView questions={questions} topics={topics} currentUser={user.username} onSubmit={handleSubmission} isDarkMode={isDarkMode} userClass={user.className} />}
+                    {activeTab === 'history' && user.role === UserRole.STUDENT && <StudentHistory submissions={submissions} questions={questions} topics={topics} currentUser={user.username} isDarkMode={isDarkMode} />}
+                    
+                    {activeTab === 'dashboard' && user.role === UserRole.TEACHER && (
+                        <div className="max-w-6xl mx-auto space-y-6">
+                            <section className={`rounded-2xl shadow-sm border p-6 flex flex-col md:flex-row items-center justify-between gap-6 ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-slate-200'}`}>
+                                <div className="flex items-center gap-4 w-full md:w-auto"><div className="relative"><div className="w-20 h-20 rounded-full bg-blue-100 flex items-center justify-center text-4xl">{user.avatar?.includes('http') ? <img src={user.avatar} className="w-20 h-20 rounded-full"/> : user.avatar || '👤'}</div><div className="absolute -bottom-2 -right-2 bg-yellow-400 text-white p-1.5 rounded-full border-2 border-white"><Crown size={14} fill="white" /></div></div><div><h2 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-slate-800'}`}>Xin chào, {user.fullName || user.username}</h2><div className="flex items-center gap-2 mt-1"><span className="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><Users size={12} /> Giáo viên</span><span className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-slate-500'}`}>Admin Access</span></div></div></div>
+                                <div className="grid grid-cols-2 gap-3 w-full md:w-auto"><button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-50 text-blue-700 font-bold hover:bg-blue-100 transition-colors"><Wallet size={18} /> Ví tài liệu</button><button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-50 text-orange-700 font-bold hover:bg-orange-100 transition-colors"><Star size={18} /> Thống kê</button></div>
+                            </section>
+                            <div className="grid lg:grid-cols-3 gap-6">
+                                <div className="lg:col-span-2 space-y-6">
+                                    <section className={`rounded-2xl shadow-sm border p-6 ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-slate-200'}`}><div className={`flex items-center gap-3 mb-6 pb-4 border-b ${isDarkMode ? 'border-gray-700' : 'border-slate-100'}`}><div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600"><LayoutDashboard size={20} /></div><div><h2 className={`text-lg font-bold ${isDarkMode ? 'text-gray-200' : 'text-slate-800'}`}>Soạn bài tập mới</h2><p className={`text-xs ${isDarkMode ? 'text-gray-500' : 'text-slate-500'}`}>Tạo câu hỏi trắc nghiệm hoặc tự luận</p></div></div><QuestionForm onAdd={handleAddQuestion} topics={topics} isDarkMode={isDarkMode} /></section>
+                                    <section>
+                                        {/* NEW: Filter Tabs */}
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                                           <div className={`inline-flex p-1 rounded-xl border ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-slate-100 border-slate-200'}`}>
+                                               {['ALL', '10', '11', '12'].map(g => (
+                                                   <button
+                                                       key={g}
+                                                       onClick={() => setFilterGrade(g)}
+                                                       className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${
+                                                           filterGrade === g 
+                                                           ? 'bg-green-600 text-white shadow-sm' 
+                                                           : `${isDarkMode ? 'text-gray-400 hover:text-white hover:bg-gray-700' : 'text-slate-600 hover:text-slate-900 hover:bg-white hover:shadow-sm'}`
+                                                       }`}
+                                                   >
+                                                       {g === 'ALL' ? 'Tất cả' : `Khối ${g}`}
+                                                   </button>
+                                               ))}
+                                           </div>
+                                        </div>
+
+                                        <div className="flex items-center justify-between mb-4"><h2 className={`text-lg font-bold ${isDarkMode ? 'text-gray-200' : 'text-slate-800'}`}>Câu hỏi trên hệ thống <span className="text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full text-sm">{filteredRepoQuestions.length}</span></h2></div>
+                                        <QuestionList 
+                                            questions={filteredRepoQuestions} 
+                                            onDelete={handleDeleteQuestion} 
+                                            isDarkMode={isDarkMode} 
+                                            emptyMsg={filterGrade !== 'ALL' ? `Chưa có câu hỏi nào cho Khối ${filterGrade}` : "Chưa có câu hỏi nào"}
+                                        />
+                                    </section>
+                                </div>
+                                <div className="lg:col-span-1 space-y-6"><div className="sticky top-24"><TopicManager topics={topics} onAddTopic={handleAddTopic} onDeleteTopic={handleDeleteTopic} isDarkMode={isDarkMode} /></div></div>
+                            </div>
+                        </div>
+                    )}
+                    
+                    {activeTab === 'users' && user.role === UserRole.TEACHER && <UserManager users={users} onAddUser={handleAddUser} onDeleteUser={handleDeleteUser} isDarkMode={isDarkMode} />}
+                    {activeTab === 'classes' && user.role === UserRole.TEACHER && <ClassManager users={users} submissions={submissions} isDarkMode={isDarkMode} />}
+                    
+                    {/* SETTINGS TAB (NEW) */}
+                    {activeTab === 'settings' && <SettingsManager user={user} isDarkMode={isDarkMode} toggleTheme={toggleTheme} onUpdateUser={handleUpdateUser} />}
+                </DashboardLayout>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
